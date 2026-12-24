@@ -35,7 +35,7 @@
         "clean": "rm -rf dist"
     },
     "dependencies": {
-        "vega-expression": "^6.1.0"
+        "vega-expression": "^6.2.4"
     },
     "devDependencies": {
         "@types/node": "^20.19.39",
