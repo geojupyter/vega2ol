@@ -21,6 +21,8 @@ export const OPERATOR_MAPPING: Record<string, string> = {
   // Comparison operators
   "==": "==",
   "!=": "!=",
+  "===": "==",
+  "!==": "!=",
   "<": "<",
   "<=": "<=",
   ">": ">",
@@ -122,6 +124,97 @@ class VegaToOLVisitor {
     }
 
     return false;
+  }
+
+  private nullishCheck(value: ExpressionValue): ExpressionValue {
+    if (!Array.isArray(value) || value[0] !== "get") return false;
+
+    // A missing value becomes zero after coalescing. An existing zero stays zero.
+    return ["all", ["!=", value, 0], ["==", ["coalesce", value, 0], 0]];
+  }
+
+  private scalarCheck(value: ExpressionValue): ExpressionValue {
+    if (!Array.isArray(value)) return true;
+
+    const [operator] = value;
+    if (operator !== "get") {
+      return typeof operator === "string" && operator !== "color";
+    }
+
+    return [
+      "any",
+      ["==", value, ["number", value, 0]],
+      ["==", value, ["string", value, ""]],
+      ["==", value, true],
+      ["==", value, false],
+    ];
+  }
+
+  private looseEquals(
+    left: ExpressionValue,
+    right: ExpressionValue,
+  ): ExpressionValue {
+    // Compare the selected branch without imposing a shared type on both outputs.
+    const conditional = [left, right].find(
+      (value) => Array.isArray(value) && value[0] === "case" && value.length === 4,
+    );
+    if (Array.isArray(conditional)) {
+      const [, condition, consequent, alternate] = conditional;
+      const other = conditional === left ? right : left;
+      return [
+        "case",
+        condition,
+        this.looseEquals(consequent, other),
+        this.looseEquals(alternate, other),
+      ];
+    }
+
+    if (!Array.isArray(left) && !Array.isArray(right)) {
+      return left == right;
+    }
+
+    const field = [left, right].find(
+      (value) => Array.isArray(value) && value[0] === "get",
+    );
+    if (field) {
+      const other = field === left ? right : left;
+      // Keep ordinary string categories on the native OpenLayers path.
+      if (typeof other === "string" && Number.isNaN(Number(other))) {
+        return ["==", left, right];
+      }
+      // Numeric coercion preserves nonzero comparisons in both renderers.
+      if (typeof other === "number" && other !== 0) {
+        return ["==", ["*", field, 1], other];
+      }
+    }
+
+    const leftScalar = this.scalarCheck(left);
+    const rightScalar = this.scalarCheck(right);
+    const strictEqual: ExpressionValue = ["==", left, right];
+    if (leftScalar === false && rightScalar === false) {
+      return strictEqual;
+    }
+
+    const cases: ExpressionValue[] = [];
+    const leftNullish = this.nullishCheck(left);
+    const rightNullish = this.nullishCheck(right);
+    if (leftNullish !== false || rightNullish !== false) {
+      cases.push(
+        ["any", leftNullish, rightNullish],
+        ["all", leftNullish, rightNullish],
+      );
+    }
+    if (leftScalar !== true && rightScalar !== true) {
+      // Two reference values use identity, even when their contents compare equally.
+      cases.push(["!", ["any", leftScalar, rightScalar]], strictEqual);
+    }
+    // Relational operators coerce mixed scalar types and compare strings lexically.
+    const equal: ExpressionValue = [
+      "all",
+      ["<=", left, right],
+      [">=", left, right],
+    ];
+    return cases.length ? ["case", ...cases, equal] : equal;
   }
 
   visit(node: VegaNode): ExpressionValue {
@@ -234,6 +327,18 @@ class VegaToOLVisitor {
 
     const leftOL = this.visit(left);
     const rightOL = this.visit(right);
+
+    if (operator === "==" || operator === "!=") {
+      const equal = this.looseEquals(leftOL, rightOL);
+      return operator === "==" ? equal : ["!", equal];
+    }
+    if (
+      (operator === "===" || operator === "!==") &&
+      !Array.isArray(leftOL) &&
+      !Array.isArray(rightOL)
+    ) {
+      return operator === "===" ? leftOL === rightOL : leftOL !== rightOL;
+    }
 
     // String Concatination: a + b where either a or b is a string
     if (

@@ -1,3 +1,5 @@
+import { buildExpression, newEvaluationContext } from "ol/expr/cpu.js";
+import { BooleanType, newParsingContext } from "ol/expr/expression.js";
 import { vega2ol, Vega2OLError } from "../main.js";
 
 // Simple assertion helper
@@ -128,15 +130,43 @@ async function runTests() {
       passed++;
     else failed++;
 
-    if (
-      assertEqual(
-        await vega2ol("datum.value == 100"),
-        ["==", ["get", "value"], 100],
-        "Equality operator",
-      )
-    )
-      passed++;
-    else failed++;
+    const equalityContext = newEvaluationContext();
+    const equalityCases = [
+      ["datum.code == '42'", { code: 42 }, true],
+      ["datum.code != '42'", { code: 42 }, false],
+      ["'42' == datum.code", { code: "042" }, false],
+      ["datum.code == 42", { code: "042" }, true],
+      ["datum.code == '0'", { code: null }, false],
+      ["datum.code == 0", { code: false }, true],
+      ["datum.code == datum.other", { code: 42, other: "042" }, true],
+      ["datum.code == datum.other", { code: null }, true],
+      ["datum.code == datum.other", { code: [1, 2], other: [1, 2] }, false],
+      ["[1, 2] == [1, 2]", {}, false],
+      [
+        "(datum.active ? datum.code : 'x') == (datum.active ? datum.other : 1)",
+        { active: true, code: 42, other: "42" },
+        true,
+      ],
+      ["'42' == 42", {}, true],
+      ["datum.code === '42'", { code: 42 }, false],
+      ["datum.code !== '42'", { code: 42 }, true],
+    ] as const;
+
+    for (const [expression, properties, expected] of equalityCases) {
+      try {
+        equalityContext.properties = properties;
+        const evaluate = buildExpression(
+          vega2ol(expression),
+          BooleanType,
+          newParsingContext(),
+        );
+        if (assertEqual(evaluate(equalityContext), expected, expression)) passed++;
+        else failed++;
+      } catch (error) {
+        console.log(`   ❌ ${expression}: ${(error as Error).message}`);
+        failed++;
+      }
+    }
 
     // Test 4: Ternary/Conditional (the main example from docs)
     console.log("\n📋 Conditional Expressions");
