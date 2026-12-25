@@ -199,6 +199,12 @@ class VegaToOLVisitor {
         const [arrayArg, valueArg] = call.arguments || [];
 
         if (arrayArg && valueArg) {
+          if (arrayArg.type !== "ArrayExpression") {
+            throw new Vega2OLError(
+              "indexof requires an array literal as its first argument",
+            );
+          }
+
           const arrayOL = this.visit(arrayArg);
           const valueOL = this.visit(valueArg);
 
