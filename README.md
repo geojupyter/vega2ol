@@ -58,7 +58,9 @@ const style = {
 ### Operators
 
 **Comparison:**
-- `==`, `!=`, `<`, `<=`, `>`, `>=`
+- `==` and `!=` preserve Vega's loose equality for scalar values in Canvas styles.
+- Use `===` and `!==` for strict equality, including same-type comparisons in WebGL styles.
+- `<`, `<=`, `>`, `>=`
 
 **Logical:**
 - `&&` (AND) → maps to `all`
