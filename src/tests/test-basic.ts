@@ -625,6 +625,16 @@ async function runTests() {
       passed++;
     else failed++;
 
+    if (
+      await assertThrows(
+        "indexof(datum.items, 'x') != -1",
+        "indexof() rejects an array read from a feature property",
+        "indexof requires an array literal as its first argument",
+      )
+    )
+      passed++;
+    else failed++;
+
     console.log("\n📋 Errors: Names That Don't Exist In Vega Or OL");
 
     if (

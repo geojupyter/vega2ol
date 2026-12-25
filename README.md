@@ -82,7 +82,8 @@ const style = {
 - `tostring()`, `upper()`, `lower()`, `substring()`
 
 **Array Functions:**
-- `length()`, `indexof()`, `slice()`
+- `length()`, `slice()`
+- `indexof(array, value)` requires an array literal and a `== -1` or `!= -1` comparison.
 
 **Type Functions:**
 - `type()`, `isvalid()`, `isnumber()`, `isstring()`, `isboolean()`
