@@ -52,7 +52,8 @@ const style = {
 
 ### Member Access
 - `datum.fieldName` → `['get', 'fieldName']`
-- Works with any data field
+- Bracket access accepts string or numeric literals, such as `datum['fieldName']` and `datum[1]`.
+- Signal-based keys such as `datum[key]` raise `Vega2OLError`.
 
 ### Operators
 

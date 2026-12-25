@@ -156,21 +156,26 @@ class VegaToOLVisitor {
 
   // Member access: datum.value, datum['value']
   visitMemberExpression(node: VegaNode): ExpressionValue {
-    const { object, property } = node;
+    const { object, property, computed } = node;
 
-    if (object.type === "Identifier" && object.name === "datum") {
-      if (typeof property === "string") {
-        return ["get", property];
-      }
-      // For computed properties - if property is an Identifier with 'name'
-      if (property.type === "Identifier" && property.name) {
-        return ["get", property.name];
-      }
-      // For computed properties like datum[variable]
-      return ["get", this.visit(property)];
+    if (object.type !== "Identifier" || object.name !== "datum") {
+      throw new Vega2OLError("Unsupported member access");
     }
 
-    throw new Vega2OLError(`Unsupported member access`);
+    if (!computed && property.type === "Identifier") {
+      return ["get", property.name];
+    }
+
+    if (
+      property.type === "Literal" &&
+      (typeof property.value === "string" || typeof property.value === "number")
+    ) {
+      return ["get", String(property.value)];
+    }
+
+    throw new Vega2OLError(
+      "Computed datum keys must be string or number literals",
+    );
   }
 
   isIndexOfCall(node: VegaNode): boolean {

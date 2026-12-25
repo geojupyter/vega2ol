@@ -88,6 +88,33 @@ async function runTests() {
     )
       passed++;
     else failed++;
+    if (
+      assertEqual(
+        vega2ol("datum['selected']"),
+        ["get", "selected"],
+        "Datum access with a string key",
+      )
+    )
+      passed++;
+    else failed++;
+    if (
+      assertEqual(
+        vega2ol("datum[1]"),
+        ["get", "1"],
+        "Datum access with a numeric key",
+      )
+    )
+      passed++;
+    else failed++;
+    if (
+      await assertThrows(
+        "datum[key]",
+        "Datum access rejects a signal as the key",
+        "Computed datum keys must be string or number literals",
+      )
+    )
+      passed++;
+    else failed++;
 
     // Test 3: Comparison operators
     console.log("\n📋 Comparison Operators");
